@@ -40,6 +40,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.style.TextOverflow
+import coil.compose.AsyncImage
 
 @Composable
 fun TikTokProfileScreen(vm: TikTokProfileViewModel) {
@@ -123,6 +126,7 @@ fun TikTokProfileScreen(vm: TikTokProfileViewModel) {
                     Spacer(modifier = Modifier.height(12.dp))
 
                     if (selectedLink != null) {
+                        val currentLink = selectedLink!!
                         Text(
                             text = "Preview",
                             style = MaterialTheme.typography.titleSmall,
@@ -136,7 +140,7 @@ fun TikTokProfileScreen(vm: TikTokProfileViewModel) {
                                 }
                             },
                             update = { view ->
-                                val uri = Uri.parse(selectedLink)
+                                val uri = Uri.parse(currentLink)
                                 view.setVideoURI(uri)
                                 view.start()
                             },
@@ -158,15 +162,36 @@ fun TikTokProfileScreen(vm: TikTokProfileViewModel) {
                     LazyColumn(
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        itemsIndexed(state.links) { index, link ->
+                        itemsIndexed(state.links) { index, item ->
                             VideoLinkItem(
                                 index = index + 1,
-                                link = link,
-                                onPlay = { selectedLink = link },
+                                item = item,
+                                onPlay = { selectedLink = item.downloadUrl },
                                 onCopy = {
-                                    copyToClipboard(context, link)
+                                    copyToClipboard(context, item.downloadUrl)
                                 }
                             )
+                        }
+
+                        if (state.canLoadMore) {
+                            item {
+                                Button(
+                                    onClick = vm::loadMoreVideos,
+                                    modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                                    enabled = !state.isLoadingMore
+                                ) {
+                                    if (state.isLoadingMore) {
+                                        CircularProgressIndicator(
+                                            modifier = Modifier.padding(end = 8.dp).height(20.dp),
+                                            color = MaterialTheme.colorScheme.onPrimary,
+                                            strokeWidth = 2.dp
+                                        )
+                                        Text("Downloading...")
+                                    } else {
+                                        Text("Tải thêm")
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -178,7 +203,7 @@ fun TikTokProfileScreen(vm: TikTokProfileViewModel) {
 @Composable
 private fun VideoLinkItem(
     index: Int,
-    link: String,
+    item: VideoItem,
     onPlay: () -> Unit,
     onCopy: () -> Unit
 ) {
@@ -187,35 +212,67 @@ private fun VideoLinkItem(
         shape = RoundedCornerShape(16.dp),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
-        Column(
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(14.dp)
+                .padding(14.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text(
-                text = "Video $index",
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold
-            )
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            Text(
-                text = link,
-                style = MaterialTheme.typography.bodyMedium
-            )
-
-            Spacer(modifier = Modifier.height(10.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End
+            Box(
+                modifier = Modifier
+                    .height(120.dp)
+                    .weight(0.35f)
             ) {
-                TextButton(onClick = onPlay) {
-                    Text("Play")
+                AsyncImage(
+                    model = item.thumbnailUrl,
+                    contentDescription = "Thumbnail",
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Crop
+                )
+                Surface(
+                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.7f),
+                    shape = RoundedCornerShape(4.dp),
+                    modifier = Modifier.align(Alignment.BottomEnd).padding(4.dp)
+                ) {
+                    Text(
+                        text = item.viewCount,
+                        style = MaterialTheme.typography.labelSmall,
+                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
+                    )
                 }
-                TextButton(onClick = onCopy) {
-                    Text("Copy")
+            }
+
+            Column(
+                modifier = Modifier.weight(0.65f)
+            ) {
+                Text(
+                    text = item.title.ifBlank { "Video $index" },
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+
+                Spacer(modifier = Modifier.height(4.dp))
+
+                Text(
+                    text = item.channel,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End
+                ) {
+                    TextButton(onClick = onPlay) {
+                        Text("Play")
+                    }
+                    TextButton(onClick = onCopy) {
+                        Text("Copy")
+                    }
                 }
             }
         }
